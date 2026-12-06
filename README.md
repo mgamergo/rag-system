@@ -50,6 +50,36 @@ Open `/evals`, upload a JSONL gold set, select documents, methods, k values and 
 
 Alternatively use `relevant_chunk_ids` copied from exported chunks. Unknown labels fail. Filenames must match exactly; repeated filenames are ambiguous, so prefer chunk IDs. Runs save the gold set, config, immutable corpus run IDs, per-query results and aggregate recall@k, hit rate, MRR, 1-recall miss rate and latency. Per-query evaluation latency includes query embedding, scoring and reranking, but excludes the initial Convex snapshot load. Question trace total latency includes that load; its retrieval stage measures the shared engine only. This evaluates retrieval only, with no generated answers. Semantic query embeddings and reranking can still incur charges.
 
+### Benchmark results (SciFact, 200 questions)
+
+200 claims from [SciFact](https://github.com/allenai/scifact) (CC BY-NC 2.0) over 1,200 scientific abstracts, ingested with default settings (500/50 chunks, 4,208 chunks total). Embeddings used `openrouter:perplexity/pplx-embed-v1-0.6b`. Contextual retrieval and reranking were off. Each claim's human-labelled evidence sentence sits in exactly one chunk, so each question has exactly one relevant chunk.
+
+| Method | k | Recall@k | Hit rate | MRR | Failure rate | Mean latency (ms) |
+|---|---|---|---|---|---|---|
+| semantic | 5 | 0.9300 | 0.9300 | 0.6961 | 0.0700 | 1853.5 |
+| semantic | 10 | 0.9700 | 0.9700 | 0.7020 | 0.0300 | 2094.7 |
+| semantic | 20 | 0.9750 | 0.9750 | 0.7023 | 0.0250 | 2085.7 |
+| bm25 | 5 | 0.7550 | 0.7550 | 0.5300 | 0.2450 | 697.5 |
+| bm25 | 10 | 0.8100 | 0.8100 | 0.5377 | 0.1900 | 693.9 |
+| bm25 | 20 | 0.8500 | 0.8500 | 0.5401 | 0.1500 | 684.7 |
+| tfidf | 5 | 0.7750 | 0.7750 | 0.5311 | 0.2250 | 1058.5 |
+| tfidf | 10 | 0.8350 | 0.8350 | 0.5398 | 0.1650 | 1060.8 |
+| tfidf | 20 | 0.8800 | 0.8800 | 0.5428 | 0.1200 | 1060.1 |
+| hybrid | 5 | 0.8700 | 0.8700 | 0.6509 | 0.1300 | 3560.3 |
+| hybrid | 10 | 0.9250 | 0.9250 | 0.6590 | 0.0750 | 3774.6 |
+| hybrid | 20 | 0.9450 | 0.9450 | 0.6603 | 0.0550 | 3800.0 |
+
+**Glossary**
+
+- **k**: how many top-ranked chunks the retriever returns for each question.
+- **Recall@k**: the share of a question's relevant chunks that appear in the top k, averaged over questions.
+- **Hit rate**: the share of questions with at least one relevant chunk in the top k. It equals recall here because each question has one relevant chunk.
+- **MRR** (mean reciprocal rank): the average of 1 / (rank of the first relevant chunk), counting 0 when it is missing from the top k. Higher means the right chunk ranks nearer the top.
+- **Failure rate**: 1 − recall@k.
+- **Mean latency**: average time per question for query embedding and scoring.
+
+**Verdict.** Semantic search was the strongest method at every k, and both semantic and hybrid beat BM25 significantly at every k (paired McNemar tests, Holm-corrected, p ≤ 2.7e-5). Hybrid (RRF) did not beat semantic: it scored lower at every k, significantly only at k=10 (p=0.023). TF-IDF and BM25 were not significantly different. These numbers measure retrieval only, not answer quality.
+
 ## Architecture
 
 - `src/domain`: shared records, schemas, defaults and inference ports; no Convex/I/O imports.
