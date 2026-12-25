@@ -22,7 +22,12 @@ jobs:
         with:
           node-version: 22
           cache: npm
-          cache-dependency-path: web/package-lock.json
+          cache-dependency-path: |
+            package-lock.json
+            web/package-lock.json
+      # web/ imports ../src, whose own imports resolve from the root node_modules.
+      - run: npm ci
+        working-directory: .
       - run: npm ci
       - run: npm run lint
       - run: npx tsc --noEmit
